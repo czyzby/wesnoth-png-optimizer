@@ -13,16 +13,17 @@ git clone \
 (cd /wesnoth && git sparse-checkout set --no-cone /utils/woptipng.py)
 echo "Wesnoth repository is ready."
 
-# Capturing Python script stdout.
-exec 5>&1
-
 echo ""
 echo "Running woptipng with a threshold of $2..."
-output=$(
-    python /wesnoth/utils/woptipng.py -d "$1" --threshold "$2" 2>&1 | \
-    grep --line-buffered -P '^(optimized.*)|(not replacing.*)|(Nothing optimized.*)|(\d+ of \d+ files optimized.*)$' | \
-    tee >(cat - >&5)
-)
+if output=$(python /wesnoth/utils/woptipng.py -d "$1" --threshold "$2" 2>&1); then
+    printf "%s\n" "$output" | \
+        grep -P '^(optimized.*)|(not replacing.*)|(Nothing optimized.*)|(\d+ of \d+ files optimized.*)$' || true
+else
+    status=$?
+    printf "%s\n" "$output" >&2
+    echo "woptipng exited with status $status." >&2
+    exit "$status"
+fi
 
 if printf "%s\n" "${output[@]}" | grep -Fxq "Nothing optimized"; then
     echo ""
